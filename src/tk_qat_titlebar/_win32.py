@@ -104,6 +104,11 @@ if IS_WINDOWS:
     user32.MonitorFromPoint.argtypes = [POINT, wintypes.DWORD]
     user32.MonitorFromPoint.restype = wintypes.HANDLE
     user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.c_void_p]
+    if hasattr(user32, "SetThreadDpiAwarenessContext"):
+        user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+        user32.GetDpiForWindow.restype = wintypes.UINT
     user32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, ctypes.c_void_p, wintypes.UINT]
     user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
     user32.GetAsyncKeyState.restype = ctypes.c_short
@@ -338,6 +343,32 @@ def work_area_at_point(x: int, y: int):
     if not user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
         return None
     return mi.rcWork.tuple()
+
+
+_PER_MONITOR_AWARE_V2 = ctypes.c_void_p(-4)
+
+
+def is_scaled_at(hwnd: int, x: int, y: int) -> bool:
+    """True when Windows stretches this window on the monitor at (x, y) (in this process's
+    coordinates), because that monitor's scaling differs from the one the window is drawn at.
+    The monitor's real scaling is only visible to a per-monitor-aware thread, so the thread is
+    switched for the query and switched back."""
+    try:
+        set_ctx = user32.SetThreadDpiAwarenessContext
+        window_dpi = user32.GetDpiForWindow(hwnd)
+        mon = user32.MonitorFromPoint(POINT(int(x), int(y)), 2)
+        old = set_ctx(_PER_MONITOR_AWARE_V2)
+    except (AttributeError, OSError):
+        return False  # Windows older than 10 version 1607
+    if not old:
+        return False
+    try:
+        dx, dy = ctypes.c_uint(), ctypes.c_uint()
+        if ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(dx), ctypes.byref(dy)) != 0:
+            return False
+        return bool(window_dpi) and dx.value != window_dpi
+    finally:
+        set_ctx(ctypes.c_void_p(old))
 
 
 def minmax_info(lparam: int) -> Optional[MINMAXINFO]:

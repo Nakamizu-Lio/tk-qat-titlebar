@@ -579,6 +579,15 @@ class TitleBar(tk.Frame):
             if work is None:
                 return
             pos.x, pos.y, pos.cx, pos.cy = _logic.maximized_window_rect(work, w32.resize_border(hwnd))
+            # On a monitor whose scaling differs from the app's (e.g. 150% next to a 100%
+            # primary), Windows stretches the window and the odd border lands on a half
+            # pixel, leaving a 1-pixel gap at the left and top. Start one pixel further out
+            # there, as native windows do; the right and bottom edges stay where they are.
+            if w32.is_scaled_at(hwnd, (work[0] + work[2]) // 2, (work[1] + work[3]) // 2):
+                pos.x -= 1
+                pos.y -= 1
+                pos.cx += 1
+                pos.cy += 1
             pos.flags &= ~(w32.SWP_NOMOVE | w32.SWP_NOSIZE)
         elif msg == w32.WM_EXITMENULOOP and self._icon_menu_opened is not None:
             opened, self._icon_menu_opened = self._icon_menu_opened, None

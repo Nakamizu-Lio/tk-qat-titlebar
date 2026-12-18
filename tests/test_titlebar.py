@@ -157,6 +157,8 @@ class WindowsFrame(unittest.TestCase):
                 # Compare in this process's own coordinates (on a monitor with another
                 # scaling, DWM's visible rectangle is in physical pixels instead).
                 x, y, w, h = tq.titlebar._logic.maximized_window_rect(work, w32.resize_border(bar._hwnd))
+                if w32.is_scaled_at(bar._hwnd, (work[0] + work[2]) // 2, (work[1] + work[3]) // 2):
+                    x, y, w, h = x - 1, y - 1, w + 1, h + 1  # one pixel further out (see _on_message)
                 self.assertEqual(w32.window_rect(bar._hwnd), (x, y, x + w, y + h))
                 self.root.state("normal")
                 pump(self.root, 300)

@@ -98,7 +98,7 @@ Icons: the examples use glyphs of **Segoe Fluent Icons** / **Segoe MDL2 Assets**
 | Two monitors (1920×1080 primary + 4K secondary, both 100 %): moving, maximizing on either one | tested (by hand and with `tests/manual/multi_monitor_check.py`) |
 | 125 % / 150 % / 200 % scaling | tested by hand |
 | Win+Shift+Left / Right (moving a maximized window to the other monitor) | tested by hand |
-| Monitors with different scaling at the same time | **not tested yet** |
+| Monitors with different scaling at the same time (100 % primary + 150 % 4K): moving, maximizing, closing | tested (automatic tests, `tests/manual/multi_monitor_check.py`, pixel checks of the screen edges). On the 150 % monitor Windows stretches the window, so text there is slightly blurred, as in any system-DPI-aware app. A monitor to the left of or above a scaled monitor is **not tested yet** |
 | Windows 10, Python 3.9–3.13, Tk 8.6 | **not tested yet** (CI runs the tests on Python 3.9–3.14) |
 | Apps frozen with PyInstaller | **not tested yet** |
 
