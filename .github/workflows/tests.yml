@@ -19,7 +19,9 @@ jobs:
       - name: Run tests
         env:
           PYTHONPATH: src
-        run: python -m unittest discover -s tests -v
+        run: |
+          python -c "import sys, tkinter; print('Python', sys.version.split()[0], 'Tk', tkinter.Tcl().eval('info patchlevel'))"
+          python -m unittest discover -s tests -v
 
   other-platforms:
     # Only checks that importing works and the pure helpers pass (no display there).
