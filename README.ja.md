@@ -56,6 +56,10 @@ root.mainloop()
 日本語を表示するときは、`dataclasses.replace(DARK, font=("Yu Gothic UI", 9))` のように、日本語の文字がある書体を指定してください。
 ほかの例は [`examples/`](examples) にあります。
 
+もうメニューバーがあるアプリでは、`root.config(menu=menubar)` の代わりに `bar.set_menubar(menubar)` と渡すだけで、そのメニューがタイトルバーに並びます。日本語の名前のメニューは、`bar.set_menubar(menubar, access_keys={"ファイル": "f"})` のように Alt キーを決められます。
+
+作者が自分で作っている非公開のデスクトップアプリ(カラオケ動画を作るアプリ)で使っています。
+
 ## 使い方の詳細
 引数・メソッドの一覧は [README.md の API](README.md#api) を見てください。
 

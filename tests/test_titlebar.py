@@ -55,13 +55,65 @@ class Api(unittest.TestCase):
         bar.add_qat_button("b", "B", lambda: None, glyph="B", visible=False)
         bar.add_qat_button("c", "C", lambda: None, glyph="C")
         self.assertEqual(bar.qat_visible, ["a", "c"])
-        bar.qat_visible = ["c", "b", "zzz"]
-        self.assertEqual(bar.qat_visible, ["b", "c"])        # known keys, in the order they were added
+        bar.qat_visible = ["c", "b", "zzz", "c"]
+        self.assertEqual(bar.qat_visible, ["c", "b"])        # known keys, in the given order, once each
+        shown = [b.cget("text") for b in bar._buttons if b.master is bar._qat_frame][:2]
+        self.assertEqual(shown, ["C", "B"])
+        bar._qat_vars = {"a": tk.BooleanVar(self.root, value=True)}
+        bar._toggle_qat("a")
+        self.assertEqual(bar.qat_visible, ["c", "b", "a"])    # switched on: goes to the end
+        changes.clear()
         with self.assertRaises(ValueError):
             bar.add_qat_button("a", "again", lambda: None)
         bar._reset_qat()
         self.assertEqual(bar.qat_visible, ["a", "c"])
         self.assertEqual(changes, [["a", "c"]])
+
+    def test_set_menubar_and_access_keys(self):
+        bar = tq.TitleBar(self.root, title="x")
+        bar.pack(side="top", fill="x")
+        opened = []
+        bar._post_menu = lambda w, m: opened.append(m)
+        mb = tk.Menu(self.root)
+        f, e, h = (tk.Menu(mb, tearoff=0) for _ in range(3))
+        mb.add_cascade(label="ファイル", menu=f)
+        mb.add_cascade(label="Edit", menu=e, underline=0)
+        mb.add_command(label="not a cascade")
+        mb.add_cascade(label="R&D", menu=h)
+        bar.set_menubar(mb, access_keys={"ファイル": "f"})
+        texts = [b.cget("text") for b, _m in bar._menus]
+        self.assertEqual(texts, ["ファイル", "Edit", "R&D"])
+        self.assertEqual(int(bar._menus[1][0].cget("underline")), 0)
+
+        class Ev:
+            def __init__(self, k):
+                self.keysym = k
+        self.assertEqual(bar._on_alt_key(Ev("F")), "break")
+        self.assertEqual(bar._on_alt_key(Ev("e")), "break")
+        self.assertIsNone(bar._on_alt_key(Ev("x")))
+        self.assertEqual(opened, [f, e])
+
+        # replacing the menus drops the old buttons and keys
+        mb2 = tk.Menu(self.root)
+        mb2.add_cascade(label="Help", menu=h, underline=0)
+        bar.set_menubar(mb2)
+        self.assertEqual([b.cget("text") for b, _m in bar._menus], ["Help"])
+        self.assertIsNone(bar._on_alt_key(Ev("f")))
+        self.assertEqual(bar._on_alt_key(Ev("h")), "break")
+        bar.clear_menus()
+        self.assertEqual(bar._menus, [])
+        self.assertEqual([b for b in bar._buttons if b.master is bar._menu_frame], [])
+
+    def test_qat_menu_commands(self):
+        bar = tq.TitleBar(self.root, title="x")
+        bar.pack(side="top", fill="x")
+        bar.add_qat_button("a", "A", lambda: None, glyph="A")
+        bar.add_qat_menu_command("Reorder…", lambda: None)
+        posted = []
+        bar._post_menu = lambda w, m: posted.append(m)
+        bar._post_qat_menu(bar)
+        m = posted[0]
+        self.assertEqual(m.entrycget(m.index("end"), "label"), "Reorder…")
 
     def test_destroy_after_tooltip_cancelled(self):
         # Hovering a button and leaving (or clicking) before the tooltip shows cancels the

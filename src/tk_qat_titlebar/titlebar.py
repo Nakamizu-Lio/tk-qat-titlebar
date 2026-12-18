@@ -258,6 +258,9 @@ class TitleBar(tk.Frame):
         self._qat_items: List[QatItem] = []
         self._qat_default: List[str] = []
         self._qat_visible: List[str] = []
+        self._qat_menu_commands: List[Tuple[str, Callable[[], object]]] = []
+        self._access_keys: Dict[str, int] = {}
+        self._alt_bound = False
         self._hwnd: Optional[int] = None
         self._hook: Optional[w32.WndProcHook] = None
         self._delta = (0, 0)
@@ -290,27 +293,75 @@ class TitleBar(tk.Frame):
         self.window.title(text)
         self._title.configure(text=text)
 
-    def add_menu(self, label: str, menu: tk.Menu) -> _BarButton:
-        """Add a menu button. Use '&' to mark the Alt access key, e.g. '&File'."""
+    def add_menu(self, label: str, menu: tk.Menu, *, access_key: Optional[str] = None) -> _BarButton:
+        """Add a menu button. Use '&' to mark the Alt access key, e.g. '&File'.
+
+        ``access_key`` sets the Alt key without underlining anything, for labels with no
+        Latin letter to mark (e.g. ``add_menu("ファイル", m, access_key="f")``).
+        """
         text, underline = _logic.parse_mnemonic(label)
         btn = _BarButton(self, self._menu_frame, lambda b, m=menu: self._post_menu(b, m), text=text,
                          underline=underline)
         btn.configure(padx=self.px(7))
         btn.pack(side="left", fill="y")
         self._menus.append((btn, menu))
-        if underline is not None:
-            ch = text[underline].lower()
-            idx = len(self._menus) - 1
-            for seq in (f"<Alt-{ch}>", f"<Alt-{ch.upper()}>"):
-                self.window.bind(seq, lambda e, i=idx: self.open_menu(i), add="+")
+        key = access_key or (text[underline] if underline is not None else None)
+        if key:
+            self._access_keys.setdefault(key.lower(), len(self._menus) - 1)
+            if not self._alt_bound:
+                self.window.bind("<Alt-KeyPress>", self._on_alt_key, add="+")
+                self._alt_bound = True
         self._update_separator()
         return btn
+
+    def clear_menus(self) -> None:
+        """Remove all menu buttons (and their Alt keys)."""
+        for btn, _menu in self._menus:
+            if btn in self._buttons:
+                self._buttons.remove(btn)
+            btn.destroy()
+        self._menus = []
+        self._access_keys = {}
+        self._update_separator()
+
+    def set_menubar(self, menubar: tk.Menu, access_keys: Optional[Dict[str, str]] = None) -> None:
+        """Show the cascades of an existing menu bar (the tk.Menu you would pass to
+        ``window.config(menu=...)``) as the bar's menus, replacing the current ones.
+        A cascade's ``underline`` option marks its Alt key; ``access_keys`` maps a label
+        to an Alt key for labels without one, e.g. ``{"ファイル": "f"}``.
+        """
+        self.clear_menus()
+        access_keys = access_keys or {}
+        try:
+            end = menubar.index("end")
+        except tk.TclError:
+            end = None
+        for i in range(0 if end is None else end + 1):
+            if menubar.type(i) != "cascade":
+                continue
+            label = str(menubar.entrycget(i, "label"))
+            sub = menubar.nametowidget(menubar.entrycget(i, "menu"))
+            raw = menubar.entrycget(i, "underline")
+            try:
+                underline = int(raw)
+            except (TypeError, ValueError):
+                underline = -1
+            shown = label.replace("&", "&&")
+            if 0 <= underline < len(label):
+                shown = label[:underline].replace("&", "&&") + "&" + label[underline:].replace("&", "&&")
+            self.add_menu(shown, sub, access_key=access_keys.get(label))
 
     def open_menu(self, index: int):
         """Open the menu at ``index`` (as added with add_menu)."""
         btn, menu = self._menus[index]
         self._post_menu(btn, menu)
         return "break"
+
+    def _on_alt_key(self, event):
+        idx = self._access_keys.get((event.keysym or "").lower())
+        if idx is None or idx >= len(self._menus):
+            return None
+        return self.open_menu(idx)
 
     def add_qat_button(self, key: str, label: str, command: Callable[[], object], *, glyph: Optional[str] = None,
                        image: Optional[tk.PhotoImage] = None, visible: bool = True) -> QatItem:
@@ -336,9 +387,19 @@ class TitleBar(tk.Frame):
 
     @qat_visible.setter
     def qat_visible(self, keys: Sequence[str]) -> None:
-        known = [i.key for i in self._qat_items]
-        self._qat_visible = [k for k in known if k in set(keys)]
+        """Show these buttons, in this order (unknown keys and repeats are ignored)."""
+        known = {i.key for i in self._qat_items}
+        out: List[str] = []
+        for k in keys:
+            if k in known and k not in out:
+                out.append(k)
+        self._qat_visible = out
         self._build_qat()
+
+    def add_qat_menu_command(self, label: str, command: Callable[[], object]) -> None:
+        """Add a command at the end of the ▾ (customize) menu, e.g. an app's own
+        'Reorder…' dialog."""
+        self._qat_menu_commands.append((label, command))
 
     def set_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -424,8 +485,10 @@ class TitleBar(tk.Frame):
             if b.master is self._qat_frame:
                 self._buttons.remove(b)
                 b.destroy()
-        for item in self._qat_items:
-            if item.key in self._qat_visible:
+        items = {i.key: i for i in self._qat_items}
+        for key in self._qat_visible:
+            item = items.get(key)
+            if item is not None:
                 _BarButton(self, self._qat_frame, lambda b, it=item: it.command(), text=item.glyph or "",
                            image=item.image, font=self._icon_font, tooltip=item.label).pack(side="left", fill="y")
         if self.qat_customizable and self._qat_items:
@@ -458,14 +521,14 @@ class TitleBar(tk.Frame):
             m.add_checkbutton(label=item.label, variable=v, command=lambda k=item.key: self._toggle_qat(k))
         m.add_separator()
         m.add_command(label=self.texts["reset"], command=self._reset_qat)
+        for label, command in self._qat_menu_commands:
+            m.add_command(label=label, command=command)
         self._post_menu(widget, m)
 
     def _toggle_qat(self, key: str) -> None:
-        keys = set(self._qat_visible)
+        keys = [k for k in self._qat_visible if k != key]
         if self._qat_vars[key].get():
-            keys.add(key)
-        else:
-            keys.discard(key)
+            keys.append(key)  # a button switched on goes to the end
         self.qat_visible = keys
         self._notify_qat()
 

@@ -55,6 +55,10 @@ root.mainloop()
 ```
 More in [`examples/`](examples): `minimal.py`, `menus_and_qat.py` (saves the QAT choice), `light_theme_japanese.py`.
 
+Already have a menu bar? Pass it as it is: `bar.set_menubar(menubar)` instead of `root.config(menu=menubar)`.
+
+Used in the author's own (private) desktop app for making karaoke videos.
+
 ## API
 ### `TitleBar(window, *, title=None, icon=None, theme=DARK, texts=None, on_qat_change=None, qat_customizable=True, custom_frame=None)`
 | Argument | Meaning |
@@ -69,10 +73,13 @@ More in [`examples/`](examples): `minimal.py`, `menus_and_qat.py` (saves the QAT
 | `custom_frame` | `False` keeps the native caption (the bar is then a plain strip) |
 
 Methods and properties:
-- `add_menu(label, menu)` — add a `tk.Menu`; `&` marks the access key.
+- `add_menu(label, menu, *, access_key=None)` — add a `tk.Menu`; `&` marks the access key. `access_key` sets an Alt key without underlining (for labels with no Latin letter, e.g. `add_menu("ファイル", m, access_key="f")`).
+- `set_menubar(menubar, access_keys=None)` — use the cascades of an existing menu bar (the `tk.Menu` you would pass to `window.config(menu=...)`). Call it again after rebuilding the menu bar. A cascade's `underline` marks its Alt key; `access_keys` maps labels to keys, e.g. `{"ファイル": "f"}`.
+- `clear_menus()` — remove all menus.
 - `open_menu(index)` — open a menu from code.
 - `add_qat_button(key, label, command, *, glyph=None, image=None, visible=True)` — `visible` is the default state.
-- `qat_visible` — get / set the keys of the shown QAT buttons (e.g. restore a saved choice).
+- `qat_visible` — get / set the keys of the shown QAT buttons, in order (e.g. restore a saved choice).
+- `add_qat_menu_command(label, command)` — add a command to the ▾ menu, e.g. your own "Reorder…" dialog.
 - `set_title(text)`, `set_theme(theme)`, `toggle_maximize()`.
 
 `Theme` fields: `bg`, `fg`, `fg_inactive`, `hover_bg`, `pressed_bg`, `close_hover_bg`, `close_hover_fg`, `separator`, `tooltip_bg`, `tooltip_fg`, `font`, `height` (at 100 %). Use `dataclasses.replace(DARK, font=("Yu Gothic UI", 9))` to change a few.
