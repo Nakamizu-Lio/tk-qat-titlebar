@@ -1,0 +1,12 @@
+# Changelog
+
+This project follows [Semantic Versioning](https://semver.org/).
+
+## 0.1.0 — unreleased
+First version.
+- `TitleBar`: replaces the Windows caption; keeps move, Snap, resize, minimize, maximize (stopping at the taskbar), the taskbar button and the standard window menu.
+- Menus with Alt access keys.
+- Quick Access Toolbar with a customize menu and an `on_qat_change` callback.
+- `DARK` / `LIGHT` themes, `TEXTS_EN` / `TEXTS_JA`.
+- Falls back to a plain strip on macOS / Linux.
+- Maximized windows fit the work area of the monitor they are on, also when it is not the primary monitor (Windows adjusts `WM_GETMINMAXINFO` values for other monitors, which made the window spill over; the rectangle is now fixed in `WM_WINDOWPOSCHANGING`).
