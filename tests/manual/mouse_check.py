@@ -50,7 +50,12 @@ def find_window(pid, title):
         return 1
 
     u.EnumWindows(proc(cb), 0)
-    return found[0] if found else 0
+    # skip tiny or empty windows (the title bar briefly makes a hidden one to measure Tk)
+    for hwnd in found:
+        l, t, r, b = rect(hwnd)
+        if r - l > 200 and b - t > 100:
+            return hwnd
+    return 0
 
 
 def work_area():

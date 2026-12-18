@@ -79,7 +79,14 @@ class _Tooltip:
 
     def schedule(self, widget: tk.Widget, text: str) -> None:
         self.cancel()
-        self._after = widget.after(600, lambda: self.show(widget, text))
+        # Cancel later on the SAME widget: tkinter remembers the callback on the widget that
+        # scheduled it, and cancelling through another widget leaves a stale entry behind,
+        # which makes destroy() fail ("can't delete Tcl command") and the window unclosable.
+        self._after = (widget, widget.after(600, lambda: self._fire(widget, text)))
+
+    def _fire(self, widget: tk.Widget, text: str) -> None:
+        self._after = None
+        self.show(widget, text)
 
     def show(self, widget: tk.Widget, text: str) -> None:
         self.hide()
@@ -97,11 +104,12 @@ class _Tooltip:
 
     def cancel(self) -> None:
         if self._after is not None:
+            widget, after_id = self._after
+            self._after = None
             try:
-                self.bar.after_cancel(self._after)
+                widget.after_cancel(after_id)
             except tk.TclError:
                 pass
-            self._after = None
         self.hide()
 
     def hide(self) -> None:
@@ -190,6 +198,7 @@ def _tk_size_error(window) -> Tuple[int, int]:
     err = (0, 0)
     probe = tk.Toplevel(window)
     try:
+        probe.title("tk_qat_titlebar size probe")
         probe.attributes("-alpha", 0.0)
         probe.wm_geometry("200x150-32000-32000")
         probe.update_idletasks()

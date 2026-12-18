@@ -63,6 +63,23 @@ class Api(unittest.TestCase):
         self.assertEqual(bar.qat_visible, ["a", "c"])
         self.assertEqual(changes, [["a", "c"]])
 
+    def test_destroy_after_tooltip_cancelled(self):
+        # Hovering a button and leaving (or clicking) before the tooltip shows cancels the
+        # tooltip timer. That used to leave a stale Tcl command, so destroy() failed and the
+        # window could not be closed.
+        bar = tq.TitleBar(self.root, title="x")
+        bar.pack(side="top", fill="x")
+        bar.add_qat_button("a", "A", lambda: None, glyph="A")
+        pump(self.root)
+        for b in list(bar._buttons):
+            b._enter()
+            b._leave()
+            b._enter()
+            b._press()
+        self.root.destroy()  # must not raise
+        with self.assertRaises(tk.TclError):
+            self.root.winfo_exists()
+
     def test_themes(self):
         bar = tq.TitleBar(self.root, theme=tq.LIGHT, texts=tq.TEXTS_JA)
         bar.pack(side="top", fill="x")
@@ -137,7 +154,10 @@ class WindowsFrame(unittest.TestCase):
                 pump(self.root, 300)
                 self.root.state("zoomed")
                 pump(self.root, 500)
-                self.assertEqual(w32.visible_rect(bar._hwnd), work)
+                # Compare in this process's own coordinates (on a monitor with another
+                # scaling, DWM's visible rectangle is in physical pixels instead).
+                x, y, w, h = tq.titlebar._logic.maximized_window_rect(work, w32.resize_border(bar._hwnd))
+                self.assertEqual(w32.window_rect(bar._hwnd), (x, y, x + w, y + h))
                 self.root.state("normal")
                 pump(self.root, 300)
                 self.assertEqual(w32.client_size(bar._hwnd), (600, 400))
