@@ -115,6 +115,76 @@ class Api(unittest.TestCase):
         m = posted[0]
         self.assertEqual(m.entrycget(m.index("end"), "label"), "Reorder…")
 
+    def test_reorder_dialog(self):
+        changes = []
+        bar = tq.TitleBar(self.root, title="x", on_qat_change=changes.append)
+        bar.pack(side="top", fill="x")
+        for k in "abcd":
+            bar.add_qat_button(k, k.upper(), lambda: None, glyph=k.upper(), visible=k != "d")
+        posted = []
+        bar._post_menu = lambda w, m: posted.append(m)
+        bar._post_qat_menu(bar)
+        m = posted[-1]
+        labels = [m.entrycget(i, "label") for i in range(m.index("end") + 1) if m.type(i) == "command"]
+        self.assertIn(bar.texts["reorder"], labels)
+
+        dlg = bar.open_qat_reorder()
+        self.assertIs(bar.open_qat_reorder(), dlg)          # only one at a time
+        pump(self.root)
+        lb = dlg.lb_shown
+        self.assertEqual(lb.get(0, "end"), ("A", "B", "C"))
+        self.assertEqual(dlg.lb_avail.get(0, "end"), ("D",))
+        # drag the first row onto the third
+        y0, y2 = lb.bbox(0)[1] + 2, lb.bbox(2)[1] + 2
+        lb.event_generate("<ButtonPress-1>", x=10, y=y0)
+        lb.event_generate("<B1-Motion>", x=10, y=y2)
+        lb.event_generate("<ButtonRelease-1>", x=10, y=y2)
+        pump(self.root)
+        self.assertEqual(dlg.shown, ["b", "c", "a"])
+        self.assertEqual(lb.curselection(), (2,))
+        # a drag that starts below the rows does nothing
+        lb.event_generate("<ButtonPress-1>", x=10, y=lb.winfo_height() - 3)
+        lb.event_generate("<B1-Motion>", x=10, y=y0)
+        lb.event_generate("<ButtonRelease-1>", x=10, y=y0)
+        self.assertEqual(dlg.shown, ["b", "c", "a"])
+        # buttons: up, add, remove
+        dlg.lb_shown.selection_clear(0, "end")
+        dlg.lb_shown.selection_set(2)
+        dlg.move(-1)
+        self.assertEqual(dlg.shown, ["b", "a", "c"])
+        dlg.lb_avail.selection_set(0)
+        dlg.add()
+        self.assertEqual(dlg.shown, ["b", "a", "c", "d"])
+        dlg.lb_shown.selection_clear(0, "end")
+        dlg.lb_shown.selection_set(2)
+        dlg.remove()
+        self.assertEqual(dlg.shown, ["b", "a", "d"])
+        self.assertEqual(bar.qat_visible, ["a", "b", "c"])  # nothing applied before OK
+        dlg.ok()
+        self.assertEqual(bar.qat_visible, ["b", "a", "d"])
+        self.assertEqual(changes, [["b", "a", "d"]])
+        self.assertIsNone(bar._reorder_dialog)
+
+        # Cancel changes nothing; Reset in the dialog goes back to the defaults
+        dlg = bar.open_qat_reorder()
+        dlg.reset()
+        self.assertEqual(dlg.shown, ["a", "b", "c"])
+        dlg.cancel()
+        self.assertEqual(bar.qat_visible, ["b", "a", "d"])
+        self.assertEqual(len(changes), 1)
+
+    def test_reorder_can_be_hidden(self):
+        bar = tq.TitleBar(self.root, title="x", qat_reorder=False, texts=tq.TEXTS_JA)
+        bar.pack(side="top", fill="x")
+        bar.add_qat_button("a", "A", lambda: None, glyph="A")
+        posted = []
+        bar._post_menu = lambda w, m: posted.append(m)
+        bar._post_qat_menu(bar)
+        m = posted[-1]
+        labels = [m.entrycget(i, "label") for i in range(m.index("end") + 1) if m.type(i) == "command"]
+        self.assertNotIn(tq.TEXTS_JA["reorder"], labels)
+        self.assertEqual(set(tq.TEXTS_EN), set(tq.TEXTS_JA))  # every text has both languages
+
     def test_destroy_after_tooltip_cancelled(self):
         # Hovering a button and leaving (or clicking) before the tooltip shows cancels the
         # tooltip timer. That used to leave a stale Tcl command, so destroy() failed and the

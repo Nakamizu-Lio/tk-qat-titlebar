@@ -6,7 +6,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 For apps that already have a menu bar and their own QAT settings.
 - `set_menubar(menubar, access_keys=None)`: show the cascades of an existing `tk.Menu` menu bar; calling it again replaces the menus. `clear_menus()` removes them.
 - `add_menu(..., access_key="f")`: an Alt key for labels with no Latin letter to underline (e.g. Japanese labels).
-- `add_qat_menu_command(label, command)`: add your own commands to the ▾ menu (e.g. a "Reorder…" dialog).
+- Built-in **Reorder dialog** for the QAT: "Reorder…" in the ▾ menu (or `open_qat_reorder()`). Drag a row or use Move up / down, add and remove buttons; OK applies and calls `on_qat_change`. `qat_reorder=False` hides it for apps with their own dialog. New texts: `reorder`, `reorder_title`, `shown`, `available`, `add`, `remove`, `up`, `down`, `ok`, `cancel` (English and Japanese).
+- `add_qat_menu_command(label, command)`: add your own commands to the ▾ menu (e.g. your own dialog).
 - **Changed:** `qat_visible` keeps the order you give (it used to sort the buttons in the order they were added). A button switched on in the ▾ menu goes to the end.
 
 ## 0.1.0 — 2026-12-18

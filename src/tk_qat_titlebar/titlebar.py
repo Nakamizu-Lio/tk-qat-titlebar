@@ -50,6 +50,16 @@ TEXTS_EN: Dict[str, str] = {
     "maximize": "Maximize",
     "restore": "Restore Down",
     "close": "Close",
+    "reorder": "Reorder…",
+    "reorder_title": "Quick Access Toolbar",
+    "shown": "Shown (drag to reorder)",
+    "available": "Available",
+    "add": "← Add",
+    "remove": "Remove →",
+    "up": "↑ Move up",
+    "down": "↓ Move down",
+    "ok": "OK",
+    "cancel": "Cancel",
 }
 TEXTS_JA: Dict[str, str] = {
     "customize": "クイック アクセス ツール バーのユーザー設定",
@@ -58,6 +68,16 @@ TEXTS_JA: Dict[str, str] = {
     "maximize": "最大化",
     "restore": "元に戻す (縮小)",
     "close": "閉じる",
+    "reorder": "並べ替え…",
+    "reorder_title": "クイック アクセス ツール バー",
+    "shown": "並んでいるもの (ドラッグで並べ替え)",
+    "available": "足せるもの",
+    "add": "← 足す",
+    "remove": "外す →",
+    "up": "↑ 上へ",
+    "down": "↓ 下へ",
+    "ok": "OK",
+    "cancel": "キャンセル",
 }
 
 
@@ -239,7 +259,8 @@ class TitleBar(tk.Frame):
                  icon: Union[str, tk.PhotoImage, None] = None, theme: Theme = DARK,
                  texts: Optional[Dict[str, str]] = None,
                  on_qat_change: Optional[Callable[[List[str]], object]] = None,
-                 qat_customizable: bool = True, custom_frame: Optional[bool] = None):
+                 qat_customizable: bool = True, custom_frame: Optional[bool] = None,
+                 qat_reorder: bool = True):
         self.window = window
         self.theme = theme
         self.texts = dict(TEXTS_EN)
@@ -247,6 +268,8 @@ class TitleBar(tk.Frame):
             self.texts.update(texts)
         self.on_qat_change = on_qat_change
         self.qat_customizable = qat_customizable
+        self.qat_reorder = qat_reorder
+        self._reorder_dialog = None
         self.custom_frame = w32.IS_WINDOWS if custom_frame is None else (custom_frame and w32.IS_WINDOWS)
         self.active = True
         self._scale = window.winfo_fpixels("1i") / 96.0
@@ -396,6 +419,17 @@ class TitleBar(tk.Frame):
         self._qat_visible = out
         self._build_qat()
 
+    def open_qat_reorder(self):
+        """Open the built-in Reorder dialog (it is also in the ▾ menu unless ``qat_reorder=False``).
+        Returns the dialog. If one is already open, it is brought to the front instead."""
+        from ._reorder import ReorderDialog
+        dlg = self._reorder_dialog
+        if dlg is not None and dlg.top.winfo_exists():
+            dlg.top.lift()
+            return dlg
+        self._reorder_dialog = ReorderDialog(self)
+        return self._reorder_dialog
+
     def add_qat_menu_command(self, label: str, command: Callable[[], object]) -> None:
         """Add a command at the end of the ▾ (customize) menu, e.g. an app's own
         'Reorder…' dialog."""
@@ -521,6 +555,8 @@ class TitleBar(tk.Frame):
             m.add_checkbutton(label=item.label, variable=v, command=lambda k=item.key: self._toggle_qat(k))
         m.add_separator()
         m.add_command(label=self.texts["reset"], command=self._reset_qat)
+        if self.qat_reorder:
+            m.add_command(label=self.texts["reorder"], command=self.open_qat_reorder)
         for label, command in self._qat_menu_commands:
             m.add_command(label=label, command=command)
         self._post_menu(widget, m)
