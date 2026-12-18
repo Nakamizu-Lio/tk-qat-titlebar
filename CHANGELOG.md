@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
-## 0.2.0 — unreleased
+## 0.2.0 — 2026-12-18
 For apps that already have a menu bar and their own QAT settings.
 - `set_menubar(menubar, access_keys=None)`: show the cascades of an existing `tk.Menu` menu bar; calling it again replaces the menus. `clear_menus()` removes them.
 - `add_menu(..., access_key="f")`: an Alt key for labels with no Latin letter to underline (e.g. Japanese labels).
